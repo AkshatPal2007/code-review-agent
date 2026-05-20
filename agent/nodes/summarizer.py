@@ -79,7 +79,7 @@ def summarizer_node(state: AgentState) -> dict:
         last_error = None
         for attempt in range(3):
             try:
-                print(f"🔄 Summarizer Attempt {attempt+1}/3")
+                print(f"Summarizer Attempt {attempt+1}/3")
                 result = summarizer_agent.run_sync(
                     prompt,
                     model=get_model(state)
@@ -113,7 +113,10 @@ def summarizer_node(state: AgentState) -> dict:
                 error_str = str(e).lower()
                 if "429" in error_str or "quota" in error_str or "rate_limit" in error_str:
                     raise e
-                print(f"⚠️ Validation error on attempt {attempt+1}: {e}")
+                try:
+                    print(f"Validation error on attempt {attempt+1}: {e}")
+                except UnicodeEncodeError:
+                    print(f"Validation error on attempt {attempt+1} (details hidden due to terminal encoding)")
                 last_error = e
 
         raise ValueError(f"validation_failed: Failed to generate valid JSON after 3 attempts.")

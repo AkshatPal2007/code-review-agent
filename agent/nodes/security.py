@@ -11,6 +11,7 @@ from pydantic_ai.models.google import GoogleModel
 from pydantic import BaseModel, Field
 from schemas.review import CodeIssue
 from agent.state import AgentState
+from agent.models import get_model
 
 load_dotenv()
 

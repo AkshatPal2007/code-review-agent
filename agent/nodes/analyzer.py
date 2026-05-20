@@ -11,6 +11,7 @@ from pydantic_ai.models.google import GoogleModel
 from schemas.review import FileReview, CodeIssue
 from utils.chunker import chunk_file, count_tokens
 from agent.state import AgentState
+from agent.models import get_model
 
 load_dotenv()
 

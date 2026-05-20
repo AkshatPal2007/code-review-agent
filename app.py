@@ -4,6 +4,7 @@ Interactive dashboard for running AI-powered code reviews.
 """
 
 import os
+import json
 import streamlit as st
 from dotenv import load_dotenv
 

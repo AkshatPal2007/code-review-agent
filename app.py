@@ -152,7 +152,7 @@ with st.sidebar:
 
     if "Groq" in model_choice:
         model_provider = "groq"
-        model_name = "llama3-8b-8192"
+        model_name = "llama-3.1-8b-instant"
         if not os.getenv("GROQ_API_KEY"):
             st.warning("⚠️ GROQ_API_KEY not found in .env")
     else:

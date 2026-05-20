@@ -40,9 +40,11 @@ class ReviewPlan(BaseModel):
     )
 
 
-from agent.models import get_model
+# Use PydanticAI GoogleModel — consistent with analyzer, security, summarizer
+model = GoogleModel("gemini-2.5-flash")
 
 planner_agent = Agent(
+    model=model,
     output_type=ReviewPlan,
     system_prompt=PLANNER_SYSTEM_PROMPT,
 )
@@ -66,8 +68,7 @@ def planner_node(state: AgentState) -> dict:
         file_list_str = "\n".join(file_summary)
 
         result = planner_agent.run_sync(
-            f"Here are the files in the repository:\n\n{file_list_str}\n\nCreate a review plan.",
-            model=get_model(state)
+            f"Here are the files in the repository:\n\n{file_list_str}\n\nCreate a review plan."
         )
         plan_data: ReviewPlan = result.output
 
@@ -86,10 +87,6 @@ def planner_node(state: AgentState) -> dict:
         return {"review_plan": review_plan}
 
     except Exception as e:
-        error_str = str(e).lower()
-        if "429" in error_str or "quota" in error_str or "rate_limit" in error_str:
-            raise e
-
         # Fallback: use files in original order
         fallback = [f["filename"] for f in state.get("raw_files", [])]
         return {

@@ -11,7 +11,6 @@ from pydantic_ai.models.google import GoogleModel
 from schemas.review import FileReview, CodeIssue
 from utils.chunker import chunk_file, count_tokens
 from agent.state import AgentState
-from agent.models import get_model
 
 load_dotenv()
 
@@ -40,7 +39,12 @@ Also provide:
 Be thorough but fair. Don't invent issues that don't exist. If the code is good, say so."""
 
 
+# Initialize PydanticAI agent with Gemini
+# GoogleModel reads GEMINI_API_KEY from environment automatically
+model = GoogleModel("gemini-2.5-flash")
+
 analyzer_agent = Agent(
+    model=model,
     output_type=FileReview,
     system_prompt=ANALYZER_SYSTEM_PROMPT,
 )
@@ -71,12 +75,12 @@ def analyzer_node(state: AgentState) -> dict:
             scores: list[int] = []
 
             for chunk in chunks:
-                chunk_text = f"Chunk {chunk['chunk_index']+1}/{chunk['total_chunks']}:\n{chunk['content']}"
-
-                result = analyzer_agent.run_sync(
-                    f"Review this file chunk:\n\n{chunk_text}",
-                    model=get_model(state)
+                chunk_prompt = (
+                    f"File: {filename} (Language: {language})\n"
+                    f"Chunk {chunk['chunk_index'] + 1}/{chunk['total_chunks']}\n\n"
+                    f"```{language.lower()}\n{chunk['content']}\n```"
                 )
+                result = analyzer_agent.run_sync(chunk_prompt)
                 review: FileReview = result.output
                 all_issues.extend([issue.model_dump() for issue in review.issues])
                 scores.append(review.score)
@@ -96,7 +100,7 @@ def analyzer_node(state: AgentState) -> dict:
                 f"File: {filename} (Language: {language})\n\n"
                 f"```{language.lower()}\n{content}\n```"
             )
-            result = analyzer_agent.run_sync(prompt, model=get_model(state))
+            result = analyzer_agent.run_sync(prompt)
             merged = result.output
 
         results.append(merged.model_dump())
@@ -107,10 +111,6 @@ def analyzer_node(state: AgentState) -> dict:
         }
 
     except Exception as e:
-        error_str = str(e).lower()
-        if "429" in error_str or "quota" in error_str or "rate_limit" in error_str:
-            raise e
-
         idx = state.get("current_file_index", 0)
         prioritized = state.get("prioritized_files", [])
         fname = prioritized[idx]["filename"] if idx < len(prioritized) else "unknown"

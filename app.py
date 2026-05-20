@@ -8,7 +8,7 @@ import json
 import streamlit as st
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)
 
 # Must be the first Streamlit command
 st.set_page_config(
@@ -144,23 +144,6 @@ st.markdown("""
 with st.sidebar:
     st.markdown("### ⚙️ Configuration")
 
-    model_choice = st.radio(
-        "Model Selection",
-        ["Gemini 2.5 Flash", "Llama 3 8B (Groq)"],
-        help="Choose the underlying LLM for the review"
-    )
-
-    if "Groq" in model_choice:
-        model_provider = "groq"
-        model_name = "llama-3.1-8b-instant"
-        if not os.getenv("GROQ_API_KEY"):
-            st.warning("⚠️ GROQ_API_KEY not found in .env")
-    else:
-        model_provider = "gemini"
-        model_name = "gemini-2.5-flash"
-        if not os.getenv("GEMINI_API_KEY"):
-            st.warning("⚠️ GEMINI_API_KEY not found in .env")
-
     github_token = st.text_input(
         "GitHub Token (optional)",
         value=os.getenv("GITHUB_TOKEN", ""),
@@ -229,15 +212,13 @@ with tab_input:
             )
 
     elif input_type == "📁 Upload File":
-        uploaded_file = st.file_uploader("Upload a code file", type=["py", "js", "ts", "jsx", "tsx", "java", "go", "rs", "cpp", "c", "h", "cs", "php", "rb", "swift", "kt", "html", "css", "ipynb"])
-        if uploaded_file:
-            source = uploaded_file.read().decode("utf-8")
-            
-            if uploaded_file.name.endswith(".ipynb"):
-                from agent.tools.file_reader import parse_notebook
-                source = parse_notebook(source)
-                
-            snippet_lang = "python" # fallback
+        uploaded = st.file_uploader(
+            "Upload a code file",
+            type=["py", "js", "ts", "jsx", "tsx", "java", "go", "rs", "c", "cpp", "rb", "php", "sh"],
+        )
+        if uploaded:
+            source = uploaded.read().decode("utf-8", errors="replace")
+            snippet_lang = uploaded.name.split(".")[-1]
 
     # Run button
     col_run, col_clear = st.columns([1, 1])
@@ -300,8 +281,6 @@ if run_clicked and source:
             initial_state = {
                 "input_type": agent_input_type,
                 "raw_files": raw_files,
-                "model_provider": model_provider,
-                "model_name": model_name,
                 "review_plan": [],
                 "prioritized_files": [],
                 "analysis_results": [],
@@ -356,25 +335,22 @@ if run_clicked and source:
 
         except Exception as e:
             st.session_state["running"] = False
-            error_str = str(e).lower()
+            error_msg = str(e).lower()
             
-            if "429" in error_str or "quota" in error_str or "rate_limit" in error_str:
-                st.markdown("""
-                <div style="background-color: rgba(255, 152, 0, 0.1); border-left: 4px solid #FF9800; padding: 1rem; border-radius: 8px; color: #e0e0e0; margin-bottom: 1rem;">
-                    <strong>⚠️ API quota temporarily exceeded.</strong><br/>
-                    <span style="opacity: 0.9">The model provider rate limit was reached. Please wait a moment and try again.</span>
-                </div>
-                """, unsafe_allow_html=True)
-            elif "validation_failed" in error_str:
-                st.markdown("""
-                <div style="background-color: rgba(255, 152, 0, 0.1); border-left: 4px solid #FF9800; padding: 1rem; border-radius: 8px; color: #e0e0e0; margin-bottom: 1rem;">
-                    <strong>⚠️ Structured output validation failed.</strong><br/>
-                    <span style="opacity: 0.9">The model failed to return valid JSON. Please try again or switch to Gemini.</span>
-                </div>
-                """, unsafe_allow_html=True)
+            # Catch API Key Exhaustion / Rate Limits
+            if "429" in error_msg or "resourceexhausted" in error_msg or "quota" in error_msg:
+                st.error("⚠️ **API Rate Limit Exceeded!**")
+                st.warning(
+                    "You have hit the Gemini Free Tier limit (15 requests per minute). "
+                    "Because reviewing a whole repository requires multiple rapid API calls, "
+                    "the free tier blocks the requests mid-way.\n\n"
+                    "**How to fix:**\n"
+                    "1. Try pasting a smaller **Snippet** instead of a full GitHub URL.\n"
+                    "2. Wait 1 minute for your quota to reset and try again."
+                )
             else:
                 st.error(f"❌ Agent failed: {str(e)}")
-                with st.expander("Show trace details"):
+                with st.expander("Show detailed error log"):
                     st.exception(e)
 
 

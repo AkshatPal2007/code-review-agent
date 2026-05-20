@@ -4,7 +4,6 @@ Handles pasted snippets, single file uploads, and directory walks.
 """
 
 import os
-import json
 from agent.tools.language_detector import detect_language
 
 # Binary file signatures to skip
@@ -28,23 +27,6 @@ def read_snippet(raw_code: str, filename: str = "snippet.py") -> list[dict]:
             "language": language,
         }
     ]
-
-
-def parse_notebook(content: str) -> str:
-    """Parse a Jupyter Notebook and extract only the code cells."""
-    try:
-        nb = json.loads(content)
-        code_cells = []
-        for cell in nb.get("cells", []):
-            if cell.get("cell_type") == "code":
-                source = cell.get("source", [])
-                if isinstance(source, list):
-                    code_cells.append("".join(source))
-                else:
-                    code_cells.append(source)
-        return "\n\n# ---\n\n".join(code_cells)
-    except Exception as e:
-        return f"# Error parsing notebook: {e}\n\n" + content
 
 
 def read_file(file_path: str) -> list[dict]:

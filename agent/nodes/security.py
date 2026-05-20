@@ -11,7 +11,6 @@ from pydantic_ai.models.google import GoogleModel
 from pydantic import BaseModel, Field
 from schemas.review import CodeIssue
 from agent.state import AgentState
-from agent.models import get_model
 
 load_dotenv()
 
@@ -43,7 +42,10 @@ class SecurityFindings(BaseModel):
     )
 
 
+model = GoogleModel("gemini-2.5-flash")
+
 security_agent = Agent(
+    model=model,
     output_type=SecurityFindings,
     system_prompt=SECURITY_SYSTEM_PROMPT,
 )
@@ -72,10 +74,7 @@ def security_node(state: AgentState) -> dict:
             )
 
             try:
-                result = security_agent.run_sync(
-                    prompt,
-                    model=get_model(state)
-                )
+                result = security_agent.run_sync(prompt)
                 findings: SecurityFindings = result.output
 
                 for issue in findings.findings:
@@ -85,22 +84,12 @@ def security_node(state: AgentState) -> dict:
                     existing.append(issue_dict)
 
             except Exception as e:
-                error_str = str(e).lower()
-                if "429" in error_str or "quota" in error_str or "rate_limit" in error_str:
-                    raise e
-                try:
-                    print(f"⚠️  Security scan failed for {filename}: {e}")
-                except UnicodeEncodeError:
-                    print(f"Security scan failed for {filename.encode('ascii', 'replace').decode('ascii')}")
+                print(f"⚠️  Security scan failed for {filename}: {e}")
                 continue
 
         return {"security_findings": existing}
 
     except Exception as e:
-        error_str = str(e).lower()
-        if "429" in error_str or "quota" in error_str or "rate_limit" in error_str:
-            raise e
-            
         return {
             "security_findings": state.get("security_findings", []),
             "error": f"Security node error: {str(e)}",

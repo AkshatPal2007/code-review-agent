@@ -15,10 +15,6 @@ class AgentState(TypedDict):
     input_type: str  # "url" | "snippet" | "file"
     raw_files: list[dict]  # Ingested files: [{filename, content, language}]
 
-    # Model config
-    model_provider: str  # "gemini" | "groq"
-    model_name: str      # e.g. "gemini-2.5-flash", "llama3-8b-8192"
-
     # Planning
     review_plan: list[str]  # Ordered filenames from planner
 

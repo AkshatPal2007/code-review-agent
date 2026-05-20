@@ -6,6 +6,7 @@ Uses PydanticAI to generate a coherent summary with recommendations.
 
 import os
 import json
+import re
 from dotenv import load_dotenv
 from pydantic_ai import Agent
 from pydantic_ai.models.google import GoogleModel
@@ -63,6 +64,9 @@ def summarizer_node(state: AgentState) -> dict:
             "security_findings": security_findings,
         }
 
+        schema_dict = ReviewReport.model_json_schema()
+        schema_json = json.dumps(schema_dict, indent=2)
+
         prompt = (
             f"Generate the final code review report.\n\n"
             f"**Input type:** {input_type}\n"
@@ -73,7 +77,10 @@ def summarizer_node(state: AgentState) -> dict:
             f"### Security Findings:\n"
             f"```json\n{json.dumps(security_findings, indent=2)[:4000]}\n```\n\n"
             f"Generate the final ReviewReport with overall_score, top_issues, "
-            f"security_summary, and recommendations."
+            f"security_summary, and recommendations.\n\n"
+            f"EXPECTED JSON SCHEMA:\n"
+            f"```json\n{schema_json}\n```\n"
+            f"Respond with the raw JSON object matching the schema above and nothing else."
         )
 
         last_error = None
@@ -91,15 +98,11 @@ def summarizer_node(state: AgentState) -> dict:
                     safe_output = raw_output.encode("ascii", "replace").decode("ascii")
                     print(f"\n--- RAW MODEL OUTPUT (ASCII) ---\n{safe_output}\n------------------------\n")
 
-                # Strip markdown blocks if the model ignores the prompt
+                # Robust JSON extraction
                 cleaned_output = raw_output.strip()
-                if cleaned_output.startswith("```json"):
-                    cleaned_output = cleaned_output[7:]
-                elif cleaned_output.startswith("```"):
-                    cleaned_output = cleaned_output[3:]
-                if cleaned_output.endswith("```"):
-                    cleaned_output = cleaned_output[:-3]
-                cleaned_output = cleaned_output.strip()
+                match = re.search(r'\{.*\}', cleaned_output, re.DOTALL)
+                if match:
+                    cleaned_output = match.group(0)
 
                 report = ReviewReport.model_validate_json(cleaned_output)
                 report_dict = report.model_dump()

@@ -88,7 +88,10 @@ def security_node(state: AgentState) -> dict:
                 error_str = str(e).lower()
                 if "429" in error_str or "quota" in error_str or "rate_limit" in error_str:
                     raise e
-                print(f"⚠️  Security scan failed for {filename}: {e}")
+                try:
+                    print(f"⚠️  Security scan failed for {filename}: {e}")
+                except UnicodeEncodeError:
+                    print(f"Security scan failed for {filename.encode('ascii', 'replace').decode('ascii')}")
                 continue
 
         return {"security_findings": existing}

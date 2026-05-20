@@ -85,7 +85,11 @@ def summarizer_node(state: AgentState) -> dict:
                     model=get_model(state)
                 )
                 raw_output = result.data
-                print(f"\n--- RAW MODEL OUTPUT ---\n{raw_output}\n------------------------\n")
+                try:
+                    print(f"\n--- RAW MODEL OUTPUT ---\n{raw_output}\n------------------------\n")
+                except UnicodeEncodeError:
+                    safe_output = raw_output.encode("ascii", "replace").decode("ascii")
+                    print(f"\n--- RAW MODEL OUTPUT (ASCII) ---\n{safe_output}\n------------------------\n")
 
                 # Strip markdown blocks if the model ignores the prompt
                 cleaned_output = raw_output.strip()

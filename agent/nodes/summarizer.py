@@ -28,11 +28,12 @@ Your task:
 4. Generate 3-5 actionable, specific recommendations for the team
 5. Set repo_name and total_files_reviewed from the data
 
-Be concise, professional, and actionable. Avoid generic advice — reference specific files and issues."""
+IMPORTANT: RETURN EXACTLY ONE VALID JSON OBJECT.
+Do NOT include markdown formatting (like ```json), preamble, or any extra text. RETURN ONLY RAW JSON."""
 
 
 summarizer_agent = Agent(
-    output_type=ReviewReport,
+    output_type=str,  # We manually parse to handle strict Groq validation
     system_prompt=SUMMARIZER_SYSTEM_PROMPT,
 )
 
@@ -75,18 +76,50 @@ def summarizer_node(state: AgentState) -> dict:
             f"security_summary, and recommendations."
         )
 
-        result = summarizer_agent.run_sync(
-            prompt,
-            model=get_model(state)
-        )
-        report: ReviewReport = result.output
+        last_error = None
+        for attempt in range(3):
+            try:
+                print(f"🔄 Summarizer Attempt {attempt+1}/3")
+                result = summarizer_agent.run_sync(
+                    prompt,
+                    model=get_model(state)
+                )
+                raw_output = result.data
+                print(f"\n--- RAW MODEL OUTPUT ---\n{raw_output}\n------------------------\n")
 
-        return {"final_report": report.model_dump()}
+                # Strip markdown blocks if the model ignores the prompt
+                cleaned_output = raw_output.strip()
+                if cleaned_output.startswith("```json"):
+                    cleaned_output = cleaned_output[7:]
+                elif cleaned_output.startswith("```"):
+                    cleaned_output = cleaned_output[3:]
+                if cleaned_output.endswith("```"):
+                    cleaned_output = cleaned_output[:-3]
+                cleaned_output = cleaned_output.strip()
+
+                report = ReviewReport.model_validate_json(cleaned_output)
+                report_dict = report.model_dump()
+                
+                # Re-attach the raw files since we removed them from the schema to reduce nesting
+                report_dict["files"] = analysis_results
+
+                return {"final_report": report_dict}
+            
+            except Exception as e:
+                error_str = str(e).lower()
+                if "429" in error_str or "quota" in error_str or "rate_limit" in error_str:
+                    raise e
+                print(f"⚠️ Validation error on attempt {attempt+1}: {e}")
+                last_error = e
+
+        raise ValueError(f"validation_failed: Failed to generate valid JSON after 3 attempts.")
 
     except Exception as e:
         error_str = str(e).lower()
         if "429" in error_str or "quota" in error_str or "rate_limit" in error_str:
             raise e
+        if "validation_failed" in error_str:
+            raise e  # Let app.py show the structured output failure
 
         # Fallback: build a basic report from raw data
         analysis_results = state.get("analysis_results", [])

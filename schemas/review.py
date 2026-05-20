@@ -46,9 +46,6 @@ class ReviewReport(BaseModel):
     overall_score: int = Field(
         ge=0, le=100, description="Overall code quality score from 0 to 100"
     )
-    files: list[FileReview] = Field(
-        default_factory=list, description="Per-file review results"
-    )
     top_issues: list[CodeIssue] = Field(
         default_factory=list,
         description="Top 5 most critical issues across all files",

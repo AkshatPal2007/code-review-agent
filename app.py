@@ -365,6 +365,13 @@ if run_clicked and source:
                     <span style="opacity: 0.9">The model provider rate limit was reached. Please wait a moment and try again.</span>
                 </div>
                 """, unsafe_allow_html=True)
+            elif "validation_failed" in error_str:
+                st.markdown("""
+                <div style="background-color: rgba(255, 152, 0, 0.1); border-left: 4px solid #FF9800; padding: 1rem; border-radius: 8px; color: #e0e0e0; margin-bottom: 1rem;">
+                    <strong>⚠️ Structured output validation failed.</strong><br/>
+                    <span style="opacity: 0.9">The model failed to return valid JSON. Please try again or switch to Gemini.</span>
+                </div>
+                """, unsafe_allow_html=True)
             else:
                 st.error(f"❌ Agent failed: {str(e)}")
                 with st.expander("Show trace details"):
